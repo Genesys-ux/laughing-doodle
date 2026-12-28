@@ -33,6 +33,8 @@ export type PhotoBoothProps = {
   printPhotoProgress?: number;
   /** Whether the emerged printed photo is still sitting in the printer slot (false once Pip plucks it) */
   showPrintedPhotoInSlot?: boolean;
+  /** Optional 0..1 opacity fade on the front-left tent doorway jamb/curtain for smooth one-take Steadicam entry (default 0) */
+  leftWallFade?: number;
 };
 
 /**
@@ -162,6 +164,7 @@ export const PhotoBoothSet: React.FC<PhotoBoothProps> = ({
   stoolSpinFx = 0,
   printPhotoProgress = 0,
   showPrintedPhotoInSlot = false,
+  leftWallFade = 0,
 }) => {
   // Dynamic crisp camera countdown timer display texture
   const screenTexture = useMemo(() => {
@@ -357,6 +360,8 @@ export const PhotoBoothSet: React.FC<PhotoBoothProps> = ({
   // Subtle damage tilt for wrecked camp payoff look
   const signTilt = damage * -0.18;
   const rodTilt = damage * 0.14;
+  const isFadingLeftDoor = leftWallFade > 0.01;
+  const leftDoorOpacity = Math.max(0.14, 1 - leftWallFade * 0.84);
 
   // Authentic Sage-Olive GP Military Wall Tent Simple-Block Palette (from reference photo!)
   const tentSageLight = "#8A9C72";
@@ -553,7 +558,13 @@ export const PhotoBoothSet: React.FC<PhotoBoothProps> = ({
         </mesh>
         <mesh position={[-0.18, 1.48, 1.08]} rotation={[0, 0, -0.11]}>
           <boxGeometry args={[0.1, 3.04, 0.56]} />
-          <meshStandardMaterial color={tentSage} roughness={0.86} />
+          <meshStandardMaterial
+            color={tentSage}
+            roughness={0.86}
+            transparent={isFadingLeftDoor}
+            opacity={leftDoorOpacity}
+            depthWrite={!isFadingLeftDoor}
+          />
         </mesh>
 
         {/* PROTRUDING MILITARY VESTIBULE ENTRANCE HOOD (matching the reference photo's iconic entrance!) */}
@@ -571,7 +582,13 @@ export const PhotoBoothSet: React.FC<PhotoBoothProps> = ({
           {/* Vestibule front slim canvas doorjamb (kept slim so Pip is 100% clear standing at camp table!) */}
           <mesh position={[-0.02, 1.44, 0.82]}>
             <boxGeometry args={[0.22, 2.94, 0.08]} />
-            <meshStandardMaterial color={tentSage} roughness={0.86} />
+            <meshStandardMaterial
+              color={tentSage}
+              roughness={0.86}
+              transparent={isFadingLeftDoor}
+              opacity={leftDoorOpacity}
+              depthWrite={!isFadingLeftDoor}
+            />
           </mesh>
           {/* THICK ROLLED-UP OLIVE CANVAS FLAP CYLINDER strapped across top lintel of vestibule! */}
           <mesh position={[-0.36, 2.88, 0]} rotation={[Math.PI / 2, 0, 0]}>
@@ -620,6 +637,9 @@ export const PhotoBoothSet: React.FC<PhotoBoothProps> = ({
                 <meshStandardMaterial
                   color={idx % 2 === 0 ? tentSage : tentSageDark}
                   roughness={0.88}
+                  transparent={isFadingLeftDoor && curtainFlyProgress < 0.05}
+                  opacity={curtainFlyProgress < 0.05 ? leftDoorOpacity : 1}
+                  depthWrite={!(isFadingLeftDoor && curtainFlyProgress < 0.05)}
                 />
               </mesh>
               <mesh position={[0, 1.38, 0]} rotation={[0, Math.PI / 2, 0]}>
