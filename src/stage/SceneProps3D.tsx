@@ -1,10 +1,16 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
+import * as THREE from "three";
 import { Easing, interpolate } from "remotion";
 import { HairDryerBlock } from "./PhotoBoothStage";
+import { getProceduralFeatherGeos } from "./ProceduralEnvironmentGeometry";
+import { getPBRTextures } from "./ProceduralPBRMaterials";
 
 /**
- * Stylized simple-block 3D Feather that reads brightly in 2.5D depth against
- * both the teal booth backdrop and sunlit concourse.
+ * Detailed Procedurally Modelled 3D Feather with:
+ * - Tapered S-curved central rachis quill shaft & warm ivory calamus base
+ * - Double-curved asymmetrical 3D feather vane with physical diagonal V-notched barb splits,
+ *   aerodynamic helical twist, diagonal barb PBR normal/roughness relief & silky pearl sheen
+ * - 10 wispy arched 3D basal plumulaceous down filaments sprouting around the lower quill
  */
 export const FeatherMesh: React.FC<{
   position: [number, number, number];
@@ -12,32 +18,69 @@ export const FeatherMesh: React.FC<{
   scale?: number;
   opacity?: number;
 }> = ({ position, rotation = [0, 0, 0], scale = 1, opacity = 1 }) => {
+  const featherGeos = useMemo(() => getProceduralFeatherGeos(), []);
+  const vanePBR = useMemo(() => getPBRTextures("featherVane", 1, 1), []);
+  const quillPBR = useMemo(() => getPBRTextures("enamel", 1, 2), []);
+  const isFading = opacity < 0.99;
+
   return (
-    <group position={position} rotation={rotation} scale={scale * 0.52}>
-      {/* Delicate slender quill stem */}
-      <mesh position={[0, -0.08, 0]}>
-        <cylinderGeometry args={[0.009, 0.014, 0.5, 8]} />
-        <meshStandardMaterial color="#DCD0C2" roughness={0.5} transparent opacity={opacity} />
+    <group position={position} rotation={rotation} scale={scale * 0.56}>
+      {/* S-curved tapered central quill shaft (ivory calamus -> bright pearl apex) */}
+      <mesh geometry={featherGeos.rachis}>
+        <meshPhysicalMaterial
+          vertexColors
+          map={quillPBR.map}
+          normalMap={quillPBR.normalMap}
+          normalScale={quillPBR.clearcoatNormalScale}
+          clearcoatNormalMap={quillPBR.normalMap}
+          clearcoatNormalScale={quillPBR.clearcoatNormalScale}
+          roughness={0.34}
+          clearcoat={0.45}
+          clearcoatRoughness={0.22}
+          emissive="#EDE6DA"
+          emissiveIntensity={0.14}
+          transparent={isFading}
+          opacity={opacity}
+        />
       </mesh>
-      {/* Slender tapered white feather vane */}
-      <mesh position={[0, 0.09, 0]} scale={[0.3, 1.08, 0.1]}>
-        <sphereGeometry args={[0.24, 14, 12]} />
-        <meshBasicMaterial color="#FFFFFF" toneMapped={false} transparent opacity={opacity} />
+
+      {/* Asymmetrical 3D-cupped feather vane with physical barb notches & diagonal barb PBR sheen */}
+      <mesh geometry={featherGeos.vane}>
+        <meshPhysicalMaterial
+          vertexColors
+          map={vanePBR.map}
+          normalMap={vanePBR.normalMap}
+          normalScale={vanePBR.normalScale}
+          roughnessMap={vanePBR.roughnessMap}
+          roughness={1}
+          sheen={0.78}
+          sheenRoughness={0.44}
+          sheenColor="#D6EEFF"
+          emissive="#DDF0FF"
+          emissiveIntensity={0.22}
+          side={THREE.DoubleSide}
+          transparent={isFading}
+          opacity={opacity}
+        />
       </mesh>
-      {/* Lower barb tuft with crisp silhouette notch */}
-      <mesh position={[-0.015, -0.02, 0.006]} rotation={[0, 0, 0.14]} scale={[0.26, 0.5, 0.09]}>
-        <sphereGeometry args={[0.22, 12, 10]} />
-        <meshBasicMaterial color="#F2F8FF" toneMapped={false} transparent opacity={opacity} />
-      </mesh>
-      {/* Soft pastel sky-blue shadow edge for crisp visibility against white skin & sky */}
-      <mesh position={[0.022, 0.06, -0.016]} scale={[0.28, 0.96, 0.09]}>
-        <sphereGeometry args={[0.23, 12, 10]} />
-        <meshBasicMaterial color="#B8DCFF" toneMapped={false} transparent opacity={opacity * 0.9} />
-      </mesh>
-      {/* Wispy curved tip */}
-      <mesh position={[-0.025, 0.31, 0]} rotation={[0, 0, 0.28]} scale={[0.16, 0.45, 0.08]}>
-        <sphereGeometry args={[0.16, 10, 10]} />
-        <meshBasicMaterial color="#FFFFFF" toneMapped={false} transparent opacity={opacity} />
+
+      {/* Delicate 3D basal plumulaceous down filaments curling organically off the lower quill */}
+      <mesh geometry={featherGeos.down}>
+        <meshPhysicalMaterial
+          vertexColors
+          map={vanePBR.map}
+          normalMap={vanePBR.normalMap}
+          normalScale={vanePBR.clearcoatNormalScale}
+          roughness={0.68}
+          sheen={0.85}
+          sheenRoughness={0.6}
+          sheenColor="#FFFFFF"
+          emissive="#E8F4FF"
+          emissiveIntensity={0.18}
+          side={THREE.DoubleSide}
+          transparent={isFading}
+          opacity={opacity * 0.92}
+        />
       </mesh>
     </group>
   );
@@ -323,7 +366,7 @@ export const WindBlast3D: React.FC<{
   if (strength <= 0.02) return null;
 
   return (
-    <group position={origin} rotation={[0, 0, worldAngle - Math.PI / 2]}>
+    <group name="WindBlastOverlay3D" position={origin} rotation={[0, 0, worldAngle - Math.PI / 2]}>
       {/* Soft luminous wind cone flaring cleanly OUTWARD from narrow nozzle (y=0) to wide blast (y=1.85) */}
       <mesh position={[0, 0.92, 0]} scale={[strength, 1, strength]}>
         <cylinderGeometry args={[0.56, 0.08, 1.85, 20, 1, true]} />
@@ -420,8 +463,49 @@ export const WreckageFX3D: React.FC<{ frame: number; fps: number }> = ({ frame, 
     [],
   );
 
+  const dryerShadowTex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+      grad.addColorStop(0.0, "rgba(12, 16, 10, 0.72)");
+      grad.addColorStop(0.45, "rgba(14, 19, 12, 0.38)");
+      grad.addColorStop(1.0, "rgba(16, 22, 14, 0.0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      dryerShadowTex.dispose();
+    };
+  }, [dryerShadowTex]);
+
+  const dryerFloorContactOpacity = Math.max(0, Math.min(1, 1 - (dryerY - 0.24) * 1.15)) * 0.76;
+
   return (
     <group name="WreckageFX3D">
+      {/* Grounded contact AO shadow beneath the dropped red hairdryer on the tent floor */}
+      {showDroppedDryer && dryerFloorContactOpacity > 0.02 && (
+        <mesh
+          position={[dryerX, 0.168, dryerZ]}
+          rotation={[-Math.PI / 2, 0, 0.42]}
+        >
+          <planeGeometry args={[0.64, 0.44]} />
+          <meshBasicMaterial
+            map={dryerShadowTex}
+            transparent
+            opacity={dryerFloorContactOpacity}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
       {/* Flying / dropped hair dryer lying askew on the booth floor with lazy rising smoke puffs */}
       {showDroppedDryer && (
         <group position={[dryerX, dryerY, dryerZ]}>
